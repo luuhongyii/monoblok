@@ -1,36 +1,50 @@
-import { forwardRef } from 'react';
-import { useStoryblokRichText } from './richtext';
-import type { StoryblokRichtextProps } from './core/richtext-hoc';
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { createRichTextRenderer, type SbReactRichTextProps, type StoryblokRichTextProps } from './core/richtext';
+import StoryblokComponent from './core/storyblok-component';
 
-type DivProps = Omit<
-  ComponentPropsWithoutRef<'div'>,
-  'children'
->;
+/**
+ * Default blok renderer.
+ * Module-scoped so identity is stable across renders.
+ */
+export function DefaultBlok({ attrs }: SbReactRichTextProps<'blok'>) {
+  if (!Array.isArray(attrs?.body)) {
+    return null;
+  }
 
-type WrappedProps = StoryblokRichtextProps &
-  DivProps & {
-    wrapper?: true;
-  };
+  return attrs.body.map((blok, index) => (
+    <StoryblokComponent
+      blok={blok}
+      key={blok._uid || index}
+    />
+  ));
+}
 
-type UnwrappedProps = StoryblokRichtextProps & {
-  wrapper: false;
-};
+type DivProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'>;
+type WrappedProps = StoryblokRichTextProps & DivProps & { wrapper?: true };
+type UnwrappedProps = StoryblokRichTextProps & { wrapper: false };
 
-type Props = WrappedProps | UnwrappedProps;
+export type SbRichTextProps = WrappedProps | UnwrappedProps;
 
-const StoryblokRichText = forwardRef<HTMLDivElement, Props>(
-  ({ document, optimizeImage, components, wrapper = true, ...rest }, ref) => {
-    const html = useStoryblokRichText({ document, optimizeImage, components });
-    if (!wrapper) {
-      return html;
-    }
-    return (
-      <div ref={ref} {...rest}>
-        {html}
-      </div>
-    );
-  },
-);
+export function StoryblokRichText({
+  document,
+  optimizeImage,
+  components,
+  wrapper = true,
+  ...rest
+}: SbRichTextProps): ReactNode {
+  const render = createRichTextRenderer({
+    optimizeImage,
+    components: {
+      blok: DefaultBlok,
+      ...components,
+    },
+  });
 
-export default StoryblokRichText;
+  const content = render(document);
+
+  if (!wrapper) {
+    return content;
+  }
+
+  return <div {...rest}>{content}</div>;
+}
